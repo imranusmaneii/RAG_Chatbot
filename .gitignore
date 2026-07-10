@@ -1,0 +1,7 @@
+aiseason-document (1).txt
+vectorstores/
+__pycache__/
+*.pyc
+.env
+node_modules/
+.vercel/

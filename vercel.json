@@ -1,0 +1,18 @@
+{
+  "builds": [
+    {
+      "src": "api/index.py",
+      "use": "@vercel/python"
+    },
+    {
+      "src": "static/**",
+      "use": "@vercel/static"
+    }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/api/index.py" },
+    { "src": "/styles.css", "dest": "/static/styles.css" },
+    { "src": "/script.js", "dest": "/static/script.js" },
+    { "src": "/(.*)", "dest": "/api/index.py" }
+  ]
+}
