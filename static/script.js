@@ -13,6 +13,7 @@ sidebarOverlay.addEventListener('click', () => {
 });
 
 /* ── Tabs ──────────────────────────────────────────────────────────────── */
+let aboutLoaded = false;
 document.querySelectorAll('.tab').forEach(tab => {
     tab.addEventListener('click', () => {
         document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -20,6 +21,7 @@ document.querySelectorAll('.tab').forEach(tab => {
         tab.classList.add('active');
         document.getElementById('tab-' + tab.dataset.tab).style.display = 'block';
         if (tab.dataset.tab === 'explore') loadExplore();
+        if (tab.dataset.tab === 'about' && !aboutLoaded) loadAbout();
     });
 });
 
@@ -329,4 +331,197 @@ async function onExploreSelect(method, idx) {
     } catch (e) {
         area.textContent = 'Error loading chunk.';
     }
+}
+
+/* ── About Tab ───────────────────────────────────────────────────────── */
+function loadAbout() {
+    aboutLoaded = true;
+    document.getElementById('tab-about').innerHTML = `
+    <div class="about-page">
+        <div class="section-label">📖 About This Project</div>
+        <p class="about-intro">A comprehensive guide covering AI, LLMs, RAG, and everything you need to know about this project and the AI Season Bootcamp.</p>
+
+        <div class="about-section">
+            <h2 class="about-h2">1. What is AI (Artificial Intelligence)?</h2>
+            <div class="about-card">
+                <p>Artificial Intelligence (AI) is the simulation of human intelligence by computer systems. It includes the ability to learn, reason, perceive, infer, and make decisions — tasks that traditionally require human cognition.</p>
+                <div class="about-sub">Key branches of AI:</div>
+                <ul class="about-list">
+                    <li><strong>Machine Learning (ML):</strong> Systems that learn patterns from data without being explicitly programmed.</li>
+                    <li><strong>Deep Learning:</strong> A subset of ML using neural networks with many layers (e.g., GPT, BERT).</li>
+                    <li><strong>Natural Language Processing (NLP):</strong> AI that understands, interprets, and generates human language.</li>
+                    <li><strong>Computer Vision:</strong> AI that interprets images and video.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="about-section">
+            <h2 class="about-h2">2. What are LLMs (Large Language Models)?</h2>
+            <div class="about-card">
+                <p>A Large Language Model (LLM) is a type of AI model trained on massive amounts of text data to understand and generate human language. Examples include GPT-4, Claude, Llama, and Mistral.</p>
+                <div class="about-sub">How LLMs work:</div>
+                <ul class="about-list">
+                    <li>Trained on billions of words from books, websites, and code.</li>
+                    <li>Learn statistical patterns of language (next-token prediction).</li>
+                    <li>Can generate text, answer questions, translate, summarize, and write code.</li>
+                    <li><strong>Limitation:</strong> They only know what was in their training data — they can't access real-time or private information without help. That's where RAG comes in.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="about-section">
+            <h2 class="about-h2">3. What is RAG (Retrieval-Augmented Generation)?</h2>
+            <div class="about-card">
+                <p>RAG is a technique that improves LLM responses by first <strong>retrieving</strong> relevant documents from an external knowledge base, then <strong>augmenting</strong> the LLM's prompt with those documents so it can generate answers grounded in real facts.</p>
+                <div class="about-sub">RAG Pipeline (3 steps):</div>
+                <ol class="about-list">
+                    <li><strong>Chunking:</strong> Split the source document into smaller pieces (chunks) that can be individually retrieved.</li>
+                    <li><strong>Retrieval:</strong> When a user asks a question, search the chunks to find the most relevant ones.</li>
+                    <li><strong>Generation:</strong> Feed the retrieved chunks + the user's question into an LLM to produce a grounded answer.</li>
+                </ol>
+                <div class="about-sub">Why RAG matters:</div>
+                <ul class="about-list">
+                    <li>Answers are based on your actual data, not just the LLM's training data.</li>
+                    <li>Reduces hallucinations (made-up facts).</li>
+                    <li>Works with private/internal documents that the LLM has never seen.</li>
+                    <li>No need to retrain the model — just update the knowledge base.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="about-section">
+            <h2 class="about-h2">4. What is Chunking?</h2>
+            <div class="about-card">
+                <p>Chunking is the process of splitting a long document into smaller pieces ("chunks") so each piece can be embedded, indexed, and retrieved independently.</p>
+                <div class="about-sub">Three chunking strategies compared in this project:</div>
+                <div class="about-method-grid">
+                    <div class="about-method">
+                        <div class="about-method-title" style="color:#7C3AED;">Fixed Size Chunking</div>
+                        <p>Splits text into chunks of a fixed number of characters (e.g., 500) with an overlap (e.g., 50) between consecutive chunks.</p>
+                        <div class="about-pros">✓ Simple, predictable chunk sizes<br>✗ May split mid-sentence or mid-paragraph</div>
+                    </div>
+                    <div class="about-method">
+                        <div class="about-method-title" style="color:#3B82F6;">Recursive Chunking</div>
+                        <p>Recursively splits using a hierarchy of separators (paragraphs → sentences → words) up to a max size, preserving natural boundaries.</p>
+                        <div class="about-pros">✓ Respects document structure<br>✗ Variable chunk sizes</div>
+                    </div>
+                    <div class="about-method">
+                        <div class="about-method-title" style="color:#10B981;">Paragraph Chunking</div>
+                        <p>Splits on blank lines (paragraph boundaries), then merges small consecutive paragraphs until a minimum size is reached.</p>
+                        <div class="about-pros">✓ Semantically coherent chunks<br>✗ May create very large chunks for long paragraphs</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="about-section">
+            <h2 class="about-h2">5. What are Retrieval Techniques?</h2>
+            <div class="about-card">
+                <p>Retrieval techniques determine how the system finds the most relevant chunks for a given query.</p>
+                <div class="about-method-grid">
+                    <div class="about-method">
+                        <div class="about-method-title" style="color:#60A5FA;">⚡ Dense Retrieval (FAISS + TF-IDF)</div>
+                        <p>Converts query and chunks into numerical vectors, then finds chunks closest to the query using cosine similarity. Uses FAISS for fast nearest-neighbor search.</p>
+                        <div class="about-pros">✓ Understands semantic meaning<br>✓ Handles synonyms and paraphrases<br>✗ Requires vector embeddings</div>
+                    </div>
+                    <div class="about-method">
+                        <div class="about-method-title" style="color:#34D399;">🔍 Sparse Retrieval (BM25)</div>
+                        <p>Ranks chunks by keyword overlap and term-frequency statistics. Classic information retrieval — no embeddings needed.</p>
+                        <div class="about-pros">✓ Fast, no model required<br>✓ Exact keyword matching<br>✗ Misses synonyms and paraphrases</div>
+                    </div>
+                </div>
+                <div class="about-sub" style="margin-top:1rem;">This project compares 3 chunking × 2 retrieval = <strong>6 pipelines</strong> side by side.</div>
+            </div>
+        </div>
+
+        <div class="about-section">
+            <h2 class="about-h2">6. About AI Season</h2>
+            <div class="about-card">
+                <p><strong>AI Season</strong> (aiseason.tech) is a live, online AI Agents bootcamp — Pakistan-focused in pricing, open worldwide.</p>
+                <div class="about-key-facts">
+                    <div class="about-kv"><span class="about-k">Founder</span><span class="about-v">Abdul Rahman Azam (FAST NUCES alumnus)</span></div>
+                    <div class="about-kv"><span class="about-k">Duration</span><span class="about-v">6 weeks, 18 live sessions (3/week)</span></div>
+                    <div class="about-kv"><span class="about-k">Price</span><span class="about-v">PKR 2,250 early-bird / PKR 3,000 standard</span></div>
+                    <div class="about-kv"><span class="about-k">Cohort 01</span><span class="about-v">1 July – 12 August 2026</span></div>
+                    <div class="about-kv"><span class="about-k">Language</span><span class="about-v">English (Urdu accessibility page exists)</span></div>
+                    <div class="about-kv"><span class="about-k">Refund</span><span class="about-v">Top 3 students per cohort get full refund</span></div>
+                    <div class="about-kv"><span class="about-k">Competitor</span><span class="about-v">PIAIC (Presidential Initiative for AI)</span></div>
+                    <div class="about-kv"><span class="about-k">Capstone</span><span class="about-v">Hackathon</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="about-section">
+            <h2 class="about-h2">7. Curriculum — 5 Pillars</h2>
+            <div class="about-card">
+                <ol class="about-list">
+                    <li><strong>AI Agents Fundamentals</strong> — planning, tool use, memory</li>
+                    <li><strong>LangChain & LangGraph</strong> — building and orchestrating agents</li>
+                    <li><strong>Retrieval-Augmented Generation (RAG)</strong> — grounding LLMs with external data</li>
+                    <li><strong>Agent Evaluation & Observability</strong> — testing, tracing, logging</li>
+                    <li><strong>Production Deployment</strong> — shipping agents to real environments</li>
+                </ol>
+                <div class="about-sub" style="margin-top:0.8rem;">6-Week Schedule (inferred):</div>
+                <ul class="about-list">
+                    <li><strong>Week 1:</strong> Foundations — agentic AI concepts, first agent, RAG chatbot (this task!)</li>
+                    <li><strong>Week 2:</strong> LangChain deep dive — chains, tools, memory</li>
+                    <li><strong>Week 3:</strong> LangGraph deep dive — stateful graphs, multi-agent workflows</li>
+                    <li><strong>Week 4:</strong> RAG in depth — advanced chunking, hybrid retrieval, re-ranking</li>
+                    <li><strong>Week 5:</strong> Agent evaluation & observability — test harnesses, MCP integration</li>
+                    <li><strong>Week 6:</strong> Production deployment & hackathon capstone</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="about-section">
+            <h2 class="about-h2">8. Technical Glossary</h2>
+            <div class="about-card">
+                <div class="about-glossary">
+                    <div class="about-kv"><span class="about-k">AI Agent</span><span class="about-v">A system built around an LLM that can plan, use tools, retain memory, and act semi-autonomously toward a goal.</span></div>
+                    <div class="about-kv"><span class="about-k">Agentic AI</span><span class="about-v">The umbrella concept for any AI system exhibiting agent-like behavior (planning, tool use, memory, autonomy).</span></div>
+                    <div class="about-kv"><span class="about-k">LangChain</span><span class="about-v">Open-source framework providing building blocks (chains, prompts, tools, memory) for LLM applications.</span></div>
+                    <div class="about-kv"><span class="about-k">LangGraph</span><span class="about-v">Framework for orchestrating stateful, multi-step agent workflows using graphs with explicit state, branching, and loops.</span></div>
+                    <div class="about-kv"><span class="about-k">RAG</span><span class="about-v">Retrieval-Augmented Generation — grounding LLM output by retrieving relevant external documents first.</span></div>
+                    <div class="about-kv"><span class="about-k">FAISS</span><span class="about-v">Facebook AI Similarity Search — library for fast vector similarity search used in dense retrieval.</span></div>
+                    <div class="about-kv"><span class="about-k">BM25</span><span class="about-v">Best Matching 25 — classic sparse retrieval algorithm ranking documents by keyword relevance.</span></div>
+                    <div class="about-kv"><span class="about-k">TF-IDF</span><span class="about-v">Term Frequency–Inverse Document Frequency — numerical statistic reflecting how important a word is to a document in a collection.</span></div>
+                    <div class="about-kv"><span class="about-k">MCP</span><span class="about-v">Model Context Protocol — open standard for connecting AI models/agents to external tools and data sources.</span></div>
+                    <div class="about-kv"><span class="about-k">Embedding</span><span class="about-v">A numerical vector representation of text that captures its semantic meaning.</span></div>
+                    <div class="about-kv"><span class="about-k">Cosine Similarity</span><span class="about-v">Measure of how similar two vectors are, ranging from 0 (unrelated) to 1 (identical meaning).</span></div>
+                    <div class="about-kv"><span class="about-k">Hallucination</span><span class="about-v">When an LLM generates plausible-sounding but factually incorrect information.</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="about-section">
+            <h2 class="about-h2">9. Why This Project Exists</h2>
+            <div class="about-card">
+                <p>This RAG Chatbot is <strong>Task 3</strong> of AI Season's Week 1, Session 3. It's deliberately assigned early so students build hands-on retrieval intuition before the deeper RAG content in Week 4.</p>
+                <p style="margin-top:0.8rem;">The task requires building a chatbot that compares <strong>3 chunking strategies × 2 retrieval methods = 6 pipelines</strong> side by side, using the AI Season knowledge base document as its source. This lets you visibly see how different RAG configurations produce different answers for the same question.</p>
+            </div>
+        </div>
+
+        <div class="about-section">
+            <h2 class="about-h2">10. Key Facts Quick Reference</h2>
+            <div class="about-card">
+                <div class="about-key-facts">
+                    <div class="about-kv"><span class="about-k">Website</span><span class="about-v">aiseason.tech</span></div>
+                    <div class="about-kv"><span class="about-k">Founder</span><span class="about-v">Abdul Rahman Azam</span></div>
+                    <div class="about-kv"><span class="about-k">University</span><span class="about-v">FAST NUCES (ACM AI Chapter, Karachi)</span></div>
+                    <div class="about-kv"><span class="about-k">Mentoring since</span><span class="about-v">April 2021</span></div>
+                    <div class="about-kv"><span class="about-k">Format</span><span class="about-v">100% live online, English</span></div>
+                    <div class="about-kv"><span class="about-k">Sessions</span><span class="about-v">18 live sessions across 6 weeks</span></div>
+                    <div class="about-kv"><span class="about-k">Standard Price</span><span class="about-v">PKR 3,000</span></div>
+                    <div class="about-kv"><span class="about-k">Early-Bird Price</span><span class="about-v">PKR 2,250 (25% off)</span></div>
+                    <div class="about-kv"><span class="about-k">Same price globally?</span><span class="about-v">Yes — Pakistani and international students pay the same</span></div>
+                    <div class="about-kv"><span class="about-k">Refund Policy</span><span class="about-v">Top 3 students per cohort get full refund</span></div>
+                    <div class="about-kv"><span class="about-k">Free Trial</span><span class="about-v">Yes — /free-class page</span></div>
+                    <div class="about-kv"><span class="about-k">Frameworks</span><span class="about-v">LangChain, LangGraph, MCP</span></div>
+                    <div class="about-kv"><span class="about-k">Beginner Friendly?</span><span class="about-v">Yes — explicitly stated</span></div>
+                    <div class="about-kv"><span class="about-k">Hackathon</span><span class="about-v">Yes — flagship capstone event</span></div>
+                    <div class="about-kv"><span class="about-k">Team Size</span><span class="about-v">1 (single-founder-led)</span></div>
+                </div>
+            </div>
+        </div>
+    </div>`;
 }

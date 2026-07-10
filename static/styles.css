@@ -509,3 +509,52 @@ body { display: flex; min-height: 100vh; }
 ::-webkit-scrollbar-track { background: #0A0A0A; }
 ::-webkit-scrollbar-thumb { background: #27272A; border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: #3F3F46; }
+
+/* ── About Tab ────────────────────────────────────────────────────────── */
+.about-page { max-width: 900px; margin: 0 auto; padding-bottom: 2rem; }
+.about-intro { font-size: 0.9rem; color: #71717A; text-align: center; margin-bottom: 2rem; }
+.about-section { margin-bottom: 1.8rem; }
+.about-h2 { font-size: 1.1rem; font-weight: 700; color: #FFF; margin-bottom: 0.7rem; }
+.about-card {
+    background: #111;
+    border: 1px solid #1E1E1E;
+    border-radius: 14px;
+    padding: 1.3rem 1.5rem;
+    transition: all 0.3s;
+    color: #D4D4D8;
+    font-size: 0.88rem;
+    line-height: 1.75;
+}
+.about-card:hover { border-color: rgba(109,40,217,0.25); }
+.about-card p { margin-bottom: 0.8rem; }
+.about-card p:last-child { margin-bottom: 0; }
+.about-sub { font-size: 0.78rem; font-weight: 600; color: #A78BFA; margin-bottom: 0.5rem; margin-top: 1rem; }
+.about-list { padding-left: 1.3rem; margin: 0.5rem 0; }
+.about-list li { margin-bottom: 0.4rem; color: #A1A1AA; }
+.about-list li strong { color: #FFF; }
+
+.about-method-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 0.8rem;
+    margin-top: 0.8rem;
+}
+.about-method {
+    background: #080808;
+    border: 1px solid #1A1A1A;
+    border-radius: 10px;
+    padding: 1rem;
+    transition: all 0.3s;
+}
+.about-method:hover { border-color: rgba(109,40,217,0.25); }
+.about-method-title { font-size: 0.82rem; font-weight: 700; margin-bottom: 0.4rem; }
+.about-method p { font-size: 0.8rem; color: #A1A1AA; line-height: 1.6; margin-bottom: 0.5rem; }
+.about-pros { font-size: 0.75rem; color: #52525B; line-height: 1.6; }
+
+.about-key-facts { display: flex; flex-direction: column; gap: 0.1rem; }
+.about-kv { display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px solid rgba(255,255,255,0.03); font-size: 0.82rem; }
+.about-kv:last-child { border-bottom: none; }
+.about-k { color: #52525B; flex-shrink: 0; margin-right: 1rem; }
+.about-v { color: #A1A1AA; font-weight: 500; text-align: right; }
+
+.about-glossary { display: flex; flex-direction: column; gap: 0.1rem; }
