@@ -3,93 +3,122 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RAG Chatbot - AI Season Comparison</title>
+<title>AI Season RAG Comparison</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-<div class="bg-orbs">
-  <div class="orb orb1"></div>
-  <div class="orb orb2"></div>
-  <div class="orb orb3"></div>
-</div>
-<canvas id="sparkles"></canvas>
 
-<div class="app-container">
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-header">
-      <h2 class="sidebar-title">Control Panel</h2>
-      <button class="hamburger hamburger-close" id="sidebarClose" aria-label="Close menu">
-        <span></span><span></span><span></span>
-      </button>
+<!-- Background orbs -->
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
+<div class="bg-orb bg-orb-3"></div>
+
+<!-- Hamburger toggle for sidebar -->
+<button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+  <span></span><span></span><span></span>
+</button>
+
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar">
+  <div class="sb-header">
+    <h2>✦ AI Season RAG</h2>
+    <p class="sb-sub">Comparison Engine</p>
+  </div>
+  <hr>
+
+  <h3>Knowledge Base</h3>
+  <div class="sb-badge">● Loaded</div>
+  <div class="sb-stats" id="sbStats">
+    <div class="sb-row"><span class="sb-key">FILE</span><span class="sb-val">aiseason-document.txt</span></div>
+    <div class="sb-row"><span class="sb-key">WORDS</span><span class="sb-val" id="sbWords">-</span></div>
+    <div class="sb-row"><span class="sb-key">CHARS</span><span class="sb-val" id="sbChars">-</span></div>
+    <div class="sb-row"><span class="sb-key">SECTIONS</span><span class="sb-val" id="sbSections">-</span></div>
+  </div>
+  <hr>
+
+  <h3>Chunk Counts</h3>
+  <div id="sbChunks"></div>
+  <hr>
+
+  <h3>Config</h3>
+  <div class="sb-stats">
+    <div class="sb-row"><span class="sb-key">DENSE</span><span class="sb-val">FAISS + TF-IDF</span></div>
+    <div class="sb-row"><span class="sb-key">SPARSE</span><span class="sb-val">BM25</span></div>
+    <div class="sb-row"><span class="sb-key">TOP-K</span><span class="sb-val">3</span></div>
+  </div>
+  <hr>
+
+  <div class="sb-model">● Extractive TF-IDF</div>
+  <hr>
+
+  <h3>Sample Queries</h3>
+  <p class="sb-hint">Try asking about AI Season</p>
+  <div class="sb-queries" id="sbQueries">
+    <button onclick="setQ(this.textContent)">Who founded AI Season?</button>
+    <button onclick="setQ(this.textContent)">How much does it cost?</button>
+    <button onclick="setQ(this.textContent)">What are the curriculum pillars?</button>
+    <button onclick="setQ(this.textContent)">When does Cohort 01 start?</button>
+    <button onclick="setQ(this.textContent)">How does it compare to PIAIC?</button>
+    <button onclick="setQ(this.textContent)">What is the refund incentive?</button>
+  </div>
+</aside>
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<!-- Main -->
+<main class="main">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-title">✦ <span class="acc">AI Season</span> RAG Comparison</div>
+    <div class="hero-sub">Compare three chunking strategies with two retrieval techniques and analyze how different RAG pipelines influence response quality.</div>
+    <div class="badges">
+      <span class="badge">◆ Python</span>
+      <span class="badge">◆ LangChain</span>
+      <span class="badge">◆ FAISS</span>
+      <span class="badge">◆ BM25</span>
+      <span class="badge">◆ Streamlit</span>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" data-tab="query">✦ Query</button>
+    <button class="tab" data-tab="explore">🔍 Explore</button>
+  </div>
+
+  <!-- Query Tab -->
+  <div class="tab-content active" id="tab-query">
+    <div class="query-input-row">
+      <input type="text" id="queryInput" placeholder="What is AI Season?" autocomplete="off">
+      <button id="askBtn" onclick="runQuery()">✦ Ask</button>
     </div>
 
-    <div class="sidebar-section">
-      <h3 class="section-label">Document Info</h3>
-      <div class="stat-cards" id="statCards">
-        <div class="stat-card">
-          <span class="stat-value" id="statWords">-</span>
-          <span class="stat-label">Words</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-value" id="statParagraphs">-</span>
-          <span class="stat-label">Paragraphs</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-value" id="statChars">-</span>
-          <span class="stat-label">Characters</span>
-        </div>
-      </div>
+    <div id="results"></div>
+
+    <div class="empty" id="emptyState">
+      <div class="empty-icon">✦</div>
+      <div class="empty-title">Compare 6 RAG Pipelines</div>
+      <div class="empty-sub">Ask a question to see how different chunking and retrieval strategies answer it.</div>
     </div>
+  </div>
 
-    <div class="sidebar-section">
-      <h3 class="section-label">Chunk Counts</h3>
-      <div id="chunkCounts" class="chunk-counts"></div>
+  <!-- Explore Tab -->
+  <div class="tab-content" id="tab-explore" style="display:none;">
+    <div class="section-label">Knowledge Base Explorer</div>
+    <div class="explore-overview" id="exploreOverview"></div>
+
+    <div class="section-label">Chunk Samples by Method</div>
+    <div class="explore-tabs">
+      <button class="explore-tab active" onclick="showExploreTab('fixed', this)">Fixed Size</button>
+      <button class="explore-tab" onclick="showExploreTab('recursive', this)">Recursive</button>
+      <button class="explore-tab" onclick="showExploreTab('paragraph', this)">Paragraph</button>
     </div>
+    <div id="exploreChunkArea"></div>
+  </div>
 
-    <div class="sidebar-section">
-      <h3 class="section-label">Sample Queries</h3>
-      <p class="hint-text">Try asking about AI Season</p>
-      <div class="sample-queries">
-        <button class="sample-btn" onclick="setQuery('What is AI Season?')">What is AI Season?</button>
-        <button class="sample-btn" onclick="setQuery('Who is the founder?')">Who is the founder?</button>
-        <button class="sample-btn" onclick="setQuery('What is the pricing?')">What is the pricing?</button>
-        <button class="sample-btn" onclick="setQuery('What curriculum do they teach?')">What curriculum do they teach?</button>
-        <button class="sample-btn" onclick="setQuery('Is there a refund policy?')">Is there a refund policy?</button>
-        <button class="sample-btn" onclick="setQuery('What is the hackathon about?')">What is the hackathon about?</button>
-      </div>
-    </div>
-  </aside>
-
-  <main class="main-content">
-    <header class="top-bar">
-      <button class="hamburger hamburger-open" id="sidebarOpen" aria-label="Open menu">
-        <span></span><span></span><span></span>
-      </button>
-      <h1 class="app-title shimmer">RAG Chatbot</h1>
-      <span class="subtitle">AI Season RAG Comparison</span>
-    </header>
-
-    <div class="chat-container" id="chatContainer">
-      <div class="welcome-card">
-        <div class="welcome-icon">&#9889;</div>
-        <h2>Welcome to RAG Chatbot</h2>
-        <p>Ask anything about <strong>AI Season</strong> — compare 3 chunking strategies &times; 2 retrieval methods in real time.</p>
-      </div>
-    </div>
-
-    <div class="input-area">
-      <div class="input-wrapper">
-        <input type="text" id="queryInput" placeholder="Ask something about AI Season..." autocomplete="off">
-        <button id="sendBtn" onclick="runQuery()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2L15 22L11 13L2 9L22 2Z"/></svg>
-        </button>
-      </div>
-    </div>
-  </main>
-</div>
-
-<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+  <div class="footer">Python · LangChain · FAISS · BM25 · TF-IDF · Streamlit</div>
+</main>
 
 <script src="/script.js"></script>
 </body>

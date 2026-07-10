@@ -472,14 +472,14 @@ static_dir = os.path.join(BASE_DIR, "static")
 @app.get("/")
 async def root():
     index_path = os.path.join(static_dir, "index.html")
-    with open(index_path, "r") as f:
+    with open(index_path, "r", encoding="utf-8") as f:
         return HTMLResponse(content=f.read())
 
 
 @app.get("/styles.css")
 async def styles():
     path = os.path.join(static_dir, "styles.css")
-    with open(path, "r") as f:
+    with open(path, "r", encoding="utf-8") as f:
         from fastapi.responses import Response
         return Response(content=f.read(), media_type="text/css")
 
@@ -487,6 +487,6 @@ async def styles():
 @app.get("/script.js")
 async def script():
     path = os.path.join(static_dir, "script.js")
-    with open(path, "r") as f:
+    with open(path, "r", encoding="utf-8") as f:
         from fastapi.responses import Response
         return Response(content=f.read(), media_type="application/javascript")

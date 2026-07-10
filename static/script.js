@@ -1,250 +1,332 @@
-/* ── Sparkle particles ── */
-const canvas = document.getElementById('sparkles');
-const ctx = canvas.getContext('2d');
-let particles = [];
-function resizeCanvas() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-}
-window.addEventListener('resize', resizeCanvas);
-resizeCanvas();
-
-class Particle {
-  constructor() {
-    this.reset();
-  }
-  reset() {
-    this.x = Math.random() * canvas.width;
-    this.y = Math.random() * canvas.height;
-    this.size = Math.random() * 2 + 0.5;
-    this.speedX = (Math.random() - 0.5) * 0.3;
-    this.speedY = -Math.random() * 0.4 - 0.1;
-    this.opacity = Math.random() * 0.5 + 0.1;
-    this.life = 0;
-    this.maxLife = Math.random() * 200 + 100;
-  }
-  update() {
-    this.x += this.speedX;
-    this.y += this.speedY;
-    this.life++;
-    if (this.life > this.maxLife || this.y < -10) this.reset();
-  }
-  draw() {
-    const progress = this.life / this.maxLife;
-    const alpha = this.opacity * (1 - progress);
-    ctx.beginPath();
-    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(167, 139, 250, ${alpha})`;
-    ctx.fill();
-  }
-}
-for (let i = 0; i < 40; i++) particles.push(new Particle());
-function animateSparkles() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  particles.forEach(p => { p.update(); p.draw(); });
-  requestAnimationFrame(animateSparkles);
-}
-animateSparkles();
-
-/* ── Sidebar toggle ── */
+/* ── Sidebar Toggle ────────────────────────────────────────────────────── */
 const sidebar = document.getElementById('sidebar');
-const overlay = document.getElementById('overlay');
-const openBtn = document.getElementById('sidebarOpen');
-const closeBtn = document.getElementById('sidebarClose');
+const sidebarOverlay = document.getElementById('sidebarOverlay');
+const sidebarToggle = document.getElementById('sidebarToggle');
 
-function toggleSidebar() {
-  sidebar.classList.toggle('open');
-  overlay.classList.toggle('open');
-}
-openBtn.addEventListener('click', toggleSidebar);
-closeBtn.addEventListener('click', toggleSidebar);
-overlay.addEventListener('click', toggleSidebar);
+sidebarToggle.addEventListener('click', () => {
+    sidebar.classList.toggle('open');
+    sidebarOverlay.classList.toggle('open');
+});
+sidebarOverlay.addEventListener('click', () => {
+    sidebar.classList.remove('open');
+    sidebarOverlay.classList.remove('open');
+});
 
-/* ── Load stats on startup ── */
+/* ── Tabs ──────────────────────────────────────────────────────────────── */
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(tc => tc.style.display = 'none');
+        tab.classList.add('active');
+        document.getElementById('tab-' + tab.dataset.tab).style.display = 'block';
+        if (tab.dataset.tab === 'explore') loadExplore();
+    });
+});
+
+/* ── Load Stats ────────────────────────────────────────────────────────── */
+let statsLoaded = false;
 async function loadStats() {
-  try {
-    const res = await fetch('/api/stats');
-    const data = await res.json();
-    const ds = data.doc_stats;
-    document.getElementById('statWords').textContent = ds.total_words.toLocaleString();
-    document.getElementById('statParagraphs').textContent = ds.total_paragraphs.toLocaleString();
-    document.getElementById('statChars').textContent = ds.total_characters.toLocaleString();
+    if (statsLoaded) return;
+    try {
+        const res = await fetch('/api/stats');
+        const data = await res.json();
+        const ds = data.doc_stats;
+        document.getElementById('sbWords').textContent = ds.total_words.toLocaleString();
+        document.getElementById('sbChars').textContent = ds.total_characters.toLocaleString();
+        document.getElementById('sbSections').textContent = ds.total_paragraphs.toLocaleString();
 
-    const ccDiv = document.getElementById('chunkCounts');
-    for (const [name, count] of Object.entries(data.chunk_counts)) {
-      const row = document.createElement('div');
-      row.className = 'chunk-row';
-      row.innerHTML = `<span class="chunk-name">${name}</span><span class="chunk-num">${count}</span>`;
-      ccDiv.appendChild(row);
+        const ccDiv = document.getElementById('sbChunks');
+        for (const [name, count] of Object.entries(data.chunk_counts)) {
+            ccDiv.innerHTML += `<div class="sb-row"><span class="sb-key">${name}</span><span class="sb-val">${count}</span></div>`;
+        }
+        statsLoaded = true;
+    } catch (e) {
+        console.error('Stats load failed', e);
     }
-
-    const badge = document.createElement('div');
-    badge.className = 'loaded-badge';
-    badge.textContent = '\u2713 All indexes loaded';
-    ccDiv.appendChild(badge);
-  } catch (e) {
-    console.error('Stats load failed', e);
-  }
 }
 loadStats();
 
-/* ── Query ── */
-const chatContainer = document.getElementById('chatContainer');
+/* ── Query ─────────────────────────────────────────────────────────────── */
 const queryInput = document.getElementById('queryInput');
-const sendBtn = document.getElementById('sendBtn');
-
-function setQuery(text) {
-  queryInput.value = text;
-  queryInput.focus();
-}
+const askBtn = document.getElementById('askBtn');
+const resultsDiv = document.getElementById('results');
+const emptyState = document.getElementById('emptyState');
 
 queryInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    runQuery();
-  }
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        runQuery();
+    }
 });
 
-function appendQueryBubble(text) {
-  const div = document.createElement('div');
-  div.className = 'query-msg';
-  div.innerHTML = `<div class="query-bubble">${escapeHtml(text)}</div>`;
-  chatContainer.appendChild(div);
-}
-
-function appendLoading() {
-  const div = document.createElement('div');
-  div.className = 'loading-msg';
-  div.id = 'loadingIndicator';
-  div.innerHTML = `
-    <div class="loading-avatar">AI</div>
-    <div class="spinner-dots"><span></span><span></span><span></span></div>
-  `;
-  chatContainer.appendChild(div);
-  chatContainer.scrollTop = chatContainer.scrollHeight;
-}
-
-function removeLoading() {
-  const el = document.getElementById('loadingIndicator');
-  if (el) el.remove();
+function setQ(text) {
+    queryInput.value = text;
+    queryInput.focus();
+    // Switch to query tab
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(tc => tc.style.display = 'none');
+    document.querySelector('[data-tab="query"]').classList.add('active');
+    document.getElementById('tab-query').style.display = 'block';
 }
 
 function escapeHtml(text) {
-  const d = document.createElement('div');
-  d.textContent = text;
-  return d.innerHTML;
-}
-
-function toggleChunks(id) {
-  const el = document.getElementById(id);
-  if (el) el.classList.toggle('open');
+    const d = document.createElement('div');
+    d.textContent = text;
+    return d.innerHTML;
 }
 
 async function runQuery() {
-  const query = queryInput.value.trim();
-  if (!query) return;
+    const query = queryInput.value.trim();
+    if (!query) return;
 
-  // Remove welcome card
-  const welcome = chatContainer.querySelector('.welcome-card');
-  if (welcome) welcome.remove();
+    emptyState.style.display = 'none';
+    resultsDiv.innerHTML = '';
+    askBtn.disabled = true;
 
-  appendQueryBubble(query);
-  appendLoading();
-  queryInput.value = '';
-  sendBtn.disabled = true;
+    // Show loading
+    resultsDiv.innerHTML = `
+    <div class="loading">
+        <div class="loading-title">Analyzing RAG Pipelines...</div>
+        <div class="loading-step done">✓ Loading knowledge base</div><br>
+        <div class="loading-step active">⟳ Testing retrieval strategies</div><br>
+        <div class="loading-step pending">○ Comparing vector databases</div><br>
+        <div class="loading-step pending">○ Evaluating response quality</div>
+    </div>`;
 
-  try {
-    const res = await fetch('/api/query', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query }),
-    });
-    const data = await res.json();
-    removeLoading();
+    try {
+        const res = await fetch('/api/query', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query }),
+        });
+        const data = await res.json();
+        resultsDiv.innerHTML = '';
 
-    if (data.error) {
-      appendError(data.error);
-      return;
+        if (data.error) {
+            resultsDiv.innerHTML = `<div style="padding:1rem;color:#f87171;">${escapeHtml(data.error)}</div>`;
+            askBtn.disabled = false;
+            return;
+        }
+
+        renderDirectAnswer(data.direct);
+        renderPipelineComparison(data.pipeline_data);
+    } catch (e) {
+        resultsDiv.innerHTML = `<div style="padding:1rem;color:#f87171;">Failed to reach server. Please try again.</div>`;
+    }
+    askBtn.disabled = false;
+}
+
+function renderDirectAnswer(direct) {
+    const sources = (direct.source_pipelines || []).join(', ');
+    const card = document.createElement('div');
+    if (direct.is_relevant) {
+        card.className = 'direct-card';
+        card.innerHTML = `
+        <div class="direct-header">
+            <span class="direct-badge">✦ Direct Answer</span>
+            <span class="direct-meta">Relevance: ${direct.relevance_score.toFixed(2)} · ${direct.time_taken.toFixed(3)}s</span>
+        </div>
+        <div class="direct-answer">${escapeHtml(direct.answer)}</div>
+        <div class="direct-sources">Sources: ${escapeHtml(sources)}</div>`;
+    } else {
+        card.className = 'direct-card direct-offtopic';
+        card.innerHTML = `
+        <div class="direct-header">
+            <span class="direct-badge">✦ Direct Answer</span>
+        </div>
+        <div class="direct-answer" style="color:#A1A1AA;">${escapeHtml(direct.answer)}</div>`;
+    }
+    resultsDiv.appendChild(card);
+}
+
+function renderPipelineComparison(pipelineData) {
+    resultsDiv.innerHTML += `<div class="section-label">Pipeline Comparison</div>`;
+
+    // Dense row
+    const denseLabel = document.createElement('div');
+    denseLabel.className = 'row-label';
+    denseLabel.innerHTML = '⚡ Dense Retrieval (FAISS + TF-IDF)';
+    resultsDiv.appendChild(denseLabel);
+
+    const denseGrid = document.createElement('div');
+    denseGrid.className = 'pipeline-grid';
+    const colStyles = [
+        { name: 'Fixed Size', cls: 'fx', letter: 'FX' },
+        { name: 'Recursive', cls: 'rc', letter: 'RC' },
+        { name: 'Paragraph', cls: 'pg', letter: 'PG' },
+    ];
+    for (const cs of colStyles) {
+        denseGrid.appendChild(makePipelineCard(pipelineData[cs.name]['dense'], cs));
+    }
+    resultsDiv.appendChild(denseGrid);
+
+    // BM25 row
+    const bm25Label = document.createElement('div');
+    bm25Label.className = 'row-label';
+    bm25Label.style.marginTop = '1rem';
+    bm25Label.innerHTML = '🔍 BM25 Sparse Retrieval';
+    resultsDiv.appendChild(bm25Label);
+
+    const bm25Grid = document.createElement('div');
+    bm25Grid.className = 'pipeline-grid';
+    for (const cs of colStyles) {
+        bm25Grid.appendChild(makePipelineCard(pipelineData[cs.name]['bm25'], cs));
+    }
+    resultsDiv.appendChild(bm25Grid);
+}
+
+function makePipelineCard(r, cs) {
+    const card = document.createElement('div');
+    card.className = 'pipeline-card';
+    const labelCls = r.retrieval_method === 'Dense' ? 'dense' : 'bm25';
+    const labelIcon = r.retrieval_method === 'Dense' ? '⚡' : '🔍';
+
+    const chunksId = 'ch_' + Math.random().toString(36).slice(2, 9);
+
+    let chunksHtml = '';
+    if (r.retrieved_chunks && r.retrieved_chunks.length > 0) {
+        r.retrieved_chunks.forEach((ch, i) => {
+            const chunkText = escapeHtml(ch.slice(0, 500));
+            if (i > 0) chunksHtml += `<div class="chunk-divider"></div>`;
+            chunksHtml += `
+            <div class="chunk-item">
+                <div class="chunk-item-header">
+                    <span class="chunk-ci">CHUNK ${r.chunk_ids[i]}</span>
+                    <span class="chunk-sep">│</span>
+                    <span class="chunk-sc">${r.scores[i].toFixed(4)}</span>
+                </div>
+                <div class="chunk-content">${chunkText}${ch.length > 500 ? '...' : ''}</div>
+            </div>`;
+        });
     }
 
-    appendDirectAnswer(data.direct);
-    appendPipelineGrid(data.pipeline_data);
-  } catch (e) {
-    removeLoading();
-    appendError('Failed to reach server. Please try again.');
-  }
-  sendBtn.disabled = false;
-}
-
-function appendError(msg) {
-  const div = document.createElement('div');
-  div.style.cssText = 'padding:12px 18px;background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.3);border-radius:12px;color:#f87171;font-size:14px;max-width:70%;';
-  div.textContent = msg;
-  chatContainer.appendChild(div);
-}
-
-function appendDirectAnswer(direct) {
-  const div = document.createElement('div');
-  div.className = 'direct-answer';
-
-  const srcTags = (direct.source_pipelines || [])
-    .map(s => `<span class="src-tag">${escapeHtml(s)}</span>`).join('');
-
-  div.innerHTML = `
-    <div class="direct-header">
-      <span class="pipe-tag">Combined Answer</span>
-      <div class="direct-meta">
-        <span>${direct.time_taken}s</span>
-        <span>Score: ${direct.relevance_score}</span>
-      </div>
+    card.innerHTML = `
+    <div class="card-header">
+        <div class="card-icon ${cs.cls}">${cs.letter}</div>
+        <div>
+            <div class="card-title">${escapeHtml(cs.name)}</div>
+            <div class="card-chunks">${r.total_chunks_in_index} chunks in index</div>
+        </div>
     </div>
-    <div class="direct-body">
-      <div class="answer">${escapeHtml(direct.answer)}</div>
+    <div class="answer-box">
+        <div class="answer-label ${labelCls}">${labelIcon} ${r.retrieval_method} Retrieval</div>
+        <div class="answer-text">${escapeHtml(r.answer)}</div>
+        <div class="answer-meta">
+            <span><strong>Chunks</strong> ${r.num_chunks}</span>
+            <span><strong>Tokens</strong> ${r.total_tokens}</span>
+            <span><strong>Index</strong> ${r.total_chunks_in_index}</span>
+            <span><strong>Retrieve</strong> ${r.retrieval_time.toFixed(3)}s</span>
+            <span><strong>Generate</strong> ${r.generation_time.toFixed(3)}s</span>
+            <span><strong>Total</strong> ${r.total_time.toFixed(3)}s</span>
+        </div>
     </div>
-    <div class="direct-sources">Sources: ${srcTags || '<span class="src-tag">none</span>'}</div>
-  `;
-  chatContainer.appendChild(div);
-  chatContainer.scrollTop = chatContainer.scrollHeight;
+    <div class="chunk-expander" id="${chunksId}">
+        <div class="chunk-expander-header" onclick="document.getElementById('${chunksId}').classList.toggle('open')">
+            <span class="hamburger-icon"></span>
+            Chunks · ${r.num_chunks}
+        </div>
+        <div class="chunk-expander-body">${chunksHtml}</div>
+    </div>`;
+    return card;
 }
 
-function appendPipelineGrid(pipelineData) {
-  const grid = document.createElement('div');
-  grid.className = 'pipelines-grid';
+/* ── Explore Tab ───────────────────────────────────────────────────────── */
+let exploreData = null;
+let exploreChunks = {};
 
-  for (const [chunkName, methods] of Object.entries(pipelineData)) {
-    for (const [retType, result] of Object.entries(methods)) {
-      const card = document.createElement('div');
-      card.className = 'pipeline-card';
+async function loadExplore() {
+    if (exploreData) return;
+    try {
+        const res = await fetch('/api/stats');
+        exploreData = await res.json();
 
-      const chunksId = 'chunks-' + Math.random().toString(36).slice(2, 9);
-      const chunkItems = result.retrieved_chunks
-        .map((c, i) => `<div class="chunk-item"><span class="chunk-label">Chunk ${result.chunk_ids[i]} (${c.length} chars)</span>${escapeHtml(c.slice(0, 300))}${c.length > 300 ? '...' : ''}</div>`)
-        .join('');
+        // Load chunk samples for each method
+        for (const method of ['fixed', 'recursive', 'paragraph']) {
+            const r = await fetch(`/api/chunks/${method}?index=0`);
+            exploreChunks[method] = await r.json();
+        }
 
-      card.innerHTML = `
-        <div class="pipeline-header">
-          <span class="pipe-name">${escapeHtml(chunkName)}</span>
-          <span class="pipe-method ${retType}">${result.retrieval_method}</span>
-        </div>
-        <div class="pipeline-body">
-          <div class="answer">${escapeHtml(result.answer)}</div>
-          <div class="pipeline-meta">
-            <span>Retrieval: ${result.retrieval_time}s</span>
-            <span>Generation: ${result.generation_time}s</span>
-            <span>Chunks: ${result.num_chunks}</span>
-            <span>Tokens: ${result.total_tokens}</span>
-          </div>
-        </div>
-        <div class="pipeline-chunks">
-          <button class="chunks-toggle" onclick="toggleChunks('${chunksId}')">
-            &#9776; Retrieved Chunks
-          </button>
-          <div class="chunks-list" id="${chunksId}">${chunkItems}</div>
-        </div>
-      `;
-      grid.appendChild(card);
+        renderExploreOverview();
+        renderExploreChunks('fixed');
+    } catch (e) {
+        console.error('Explore load failed', e);
     }
-  }
-  chatContainer.appendChild(grid);
-  chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+
+function renderExploreOverview() {
+    if (!exploreData) return;
+    const ds = exploreData.doc_stats;
+    const cc = exploreData.chunk_counts;
+    document.getElementById('exploreOverview').innerHTML = `
+    <div class="explore-card">
+        <div class="explore-title">📄 Document</div>
+        <div class="explore-row"><span class="explore-key">File</span><span class="explore-val">aiseason-document.txt</span></div>
+        <div class="explore-row"><span class="explore-key">Words</span><span class="explore-val highlight">${ds.total_words.toLocaleString()}</span></div>
+        <div class="explore-row"><span class="explore-key">Characters</span><span class="explore-val highlight">${ds.total_characters.toLocaleString()}</span></div>
+        <div class="explore-row"><span class="explore-key">Paragraphs</span><span class="explore-val">${ds.total_paragraphs.toLocaleString()}</span></div>
+    </div>
+    <div class="explore-card">
+        <div class="explore-title" style="color:#7C3AED;">🔧 Fixed Size</div>
+        <div class="explore-row"><span class="explore-key">Chunks</span><span class="explore-val highlight">${cc['Fixed Size']}</span></div>
+        <div class="explore-row"><span class="explore-key">Avg Size</span><span class="explore-val">~500 chars</span></div>
+        <div class="explore-row"><span class="explore-key">Overlap</span><span class="explore-val">50 chars</span></div>
+        <div class="explore-row"><span class="explore-key">Type</span><span class="explore-val">Fixed sliding window</span></div>
+    </div>
+    <div class="explore-card">
+        <div class="explore-title" style="color:#3B82F6;">🔄 Recursive</div>
+        <div class="explore-row"><span class="explore-key">Chunks</span><span class="explore-val highlight">${cc['Recursive']}</span></div>
+        <div class="explore-row"><span class="explore-key">Max Size</span><span class="explore-val">700 chars</span></div>
+        <div class="explore-row"><span class="explore-key">Overlap</span><span class="explore-val">100 chars</span></div>
+        <div class="explore-row"><span class="explore-key">Type</span><span class="explore-val">Hierarchy-aware split</span></div>
+    </div>
+    <div class="explore-card">
+        <div class="explore-title" style="color:#10B981;">📄 Paragraph</div>
+        <div class="explore-row"><span class="explore-key">Chunks</span><span class="explore-val highlight">${cc['Paragraph']}</span></div>
+        <div class="explore-row"><span class="explore-key">Min Size</span><span class="explore-val">100 chars</span></div>
+        <div class="explore-row"><span class="explore-key">Split</span><span class="explore-val">Blank lines</span></div>
+        <div class="explore-row"><span class="explore-key">Type</span><span class="explore-val">Semantic paragraphs</span></div>
+    </div>`;
+}
+
+function showExploreTab(method, btn) {
+    document.querySelectorAll('.explore-tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    renderExploreChunks(method);
+}
+
+let currentExploreMethod = {};
+async function renderExploreChunks(method) {
+    const info = exploreChunks[method];
+    if (!info) return;
+    const area = document.getElementById('exploreChunkArea');
+    const total = info.total;
+    const descs = {
+        fixed: `${total} total chunks · Sliding window (500/50)`,
+        recursive: `${total} total chunks · Recursive hierarchy (700/100)`,
+        paragraph: `${total} total chunks · Paragraph split (min 100 chars)`,
+    };
+    currentExploreMethod[method] = currentExploreMethod[method] || 0;
+
+    let options = '';
+    for (let i = 0; i < total; i++) {
+        options += `<option value="${i}" ${i === currentExploreMethod[method] ? 'selected' : ''}>Chunk ${i}</option>`;
+    }
+
+    area.innerHTML = `
+    <div class="explore-meta">${descs[method]}</div>
+    <select class="explore-select" id="exploreSelect_${method}" onchange="onExploreSelect('${method}', this.value)">${options}</select>
+    <div class="explore-chunk-view" id="exploreView_${method}">${escapeHtml(info.chunk)}</div>`;
+}
+
+async function onExploreSelect(method, idx) {
+    currentExploreMethod[method] = parseInt(idx);
+    const area = document.getElementById('exploreView_' + method);
+    area.textContent = 'Loading...';
+    try {
+        const res = await fetch(`/api/chunks/${method}?index=${idx}`);
+        const data = await res.json();
+        area.textContent = data.chunk;
+    } catch (e) {
+        area.textContent = 'Error loading chunk.';
+    }
 }
