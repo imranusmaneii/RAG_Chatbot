@@ -137,29 +137,79 @@ def clean_answer(text):
     text = re.sub(r'\s*FACT:\s*', ' ', text, flags=re.MULTILINE)
     text = re.sub(r'(?:^|\n)\s*A:\s*', ' ', text, flags=re.MULTILINE)
     text = re.sub(r'\.\s*A:\s*', '. ', text, flags=re.MULTILINE)
+    text = re.sub(r'(?:^|\n)\s*Chunk\s+\d+[^\n]*', ' ', text, flags=re.MULTILINE)
     text = re.sub(r'[=\-]{3,}', ' ', text, flags=re.MULTILINE)
+    text = re.sub(r'"[^"]{0,120}"', ' ', text)
+    text = re.sub(r'(?:^|\n)\s*[-•]\s+', ' ', text, flags=re.MULTILINE)
+    text = re.sub(r'(?:^|\n)\s*SECTION\s+\d+[^\n]*', ' ', text, flags=re.MULTILINE)
+    text = re.sub(r'(?:^|\n)\s*APPENDIX\s+[A-Z][^\n]*', ' ', text, flags=re.MULTILINE)
     text = re.sub(r'\s+', ' ', text)
     sentences = re.split(r'(?<=[.!?])\s+', text.strip())
-    sentences = [s.strip() for s in sentences if s.strip() and len(s.strip()) > 15]
+    sentences = [s.strip() for s in sentences if s.strip() and len(s.strip()) > 20]
     sentences = [s for s in sentences if s[-1] in '.!?']
     seen = set()
     unique = []
     for s in sentences:
-        key = s[:35].lower()
+        key = s[:40].lower()
         if key not in seen:
             seen.add(key)
             unique.append(s)
     result = ' '.join(unique)
-    if len(result) > 600:
-        cut = result[:600].rfind('.')
-        if cut > 150:
+    if len(result) > 500:
+        cut = result[:500].rfind('.')
+        if cut > 100:
             result = result[:cut + 1]
         else:
-            result = result[:600]
+            result = result[:500]
     return result.strip() if result.strip() else "No relevant answer found."
 
 
+def generate_answer_llm(query, chunks):
+    """Use Groq API for clean, direct answers."""
+    api_key = os.environ.get("OPENAI_API_KEY", "")
+    if not api_key:
+        return None, 0.0
+    try:
+        from openai import OpenAI
+        start = time.time()
+        context = "\n\n".join(chunks)
+        client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
+        response = client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a precise QA assistant for AI Season (aiseason.tech). "
+                        "Answer the user's question using ONLY the provided context.\n\n"
+                        "Rules:\n"
+                        "- Give a clean, direct, concise answer in 1-3 sentences.\n"
+                        "- Do NOT copy-paste raw document text, section headers, FAQ labels, "
+                        "or metadata. Paraphrase the answer naturally.\n"
+                        "- Do NOT include section numbers, appendix labels, or formatting artifacts.\n"
+                        "- If the context does not contain enough information to answer, "
+                        "say: \"I don't have enough information to answer that.\"\n"
+                        "- Do not start answers with \"Based on the context\" or similar prefacing."
+                    ),
+                },
+                {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {query}"},
+            ],
+            temperature=0.2,
+            max_tokens=300,
+        )
+        answer = response.choices[0].message.content.strip()
+        elapsed = time.time() - start
+        return answer, elapsed
+    except Exception:
+        return None, 0.0
+
+
 def generate_answer_local(query, chunks):
+    """Try Groq LLM first, fall back to TF-IDF extractive."""
+    llm_answer, llm_time = generate_answer_llm(query, chunks)
+    if llm_answer:
+        return llm_answer, llm_time
+
     start = time.time()
     context = "\n\n".join(chunks)
     raw_sentences = re.split(r'(?<=[.!?])\s+', context)
@@ -238,15 +288,7 @@ def generate_direct_answer(query, all_chunks_by_pipeline):
     answer, gen_time = generate_answer_local(query, unique_chunks)
     sentences = re.split(r'(?<=[.!?])\s+', answer)
     sentences = [s.strip() for s in sentences if len(s.strip()) > 10]
-    contributing = []
-    for sent in sentences:
-        sent_lower = sent.lower()
-        for idx, chunk in enumerate(unique_chunks):
-            if sent_lower[:30] in chunk.lower() and idx in source_map:
-                if source_map[idx] not in contributing:
-                    contributing.append(source_map[idx])
-    if not contributing:
-        contributing = list(set(source_map.values()))[:3]
+    contributing = list(set(source_map.values()))[:3]
     vectorizer = TfidfVectorizer(stop_words="english", max_features=2048)
     corpus = [query] + unique_chunks
     tfidf_matrix = vectorizer.fit_transform(corpus)

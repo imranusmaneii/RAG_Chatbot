@@ -70,7 +70,7 @@ def _is_metadata_line(s: str) -> bool:
 
 
 def _clean_answer(text: str) -> str:
-    """Clean up answer text for readability."""
+    """Clean up answer text for readability — strip document artifacts."""
     # Remove FACT: prefixes
     text = re.sub(r'\s*FACT:\s*', ' ', text, flags=re.MULTILINE)
     # Remove A: and Q: prefixes
@@ -84,6 +84,10 @@ def _clean_answer(text: str) -> str:
     text = re.sub(r'(?:^|\n)\s*\d+\.\d+\s+/[\w\-]+[^\n]*', '', text, flags=re.MULTILINE)
     text = re.sub(r'(?:^|\n)\s*Search intent served:[^\n]*', '', text, flags=re.MULTILINE)
     text = re.sub(r'(?:^|\n)\s*Role:[^\n]*', '', text, flags=re.MULTILINE)
+    # Remove Chunk N headers
+    text = re.sub(r'(?:^|\n)\s*Chunk\s+\d+[^\n]*', ' ', text, flags=re.MULTILINE)
+    # Remove sample test query blocks
+    text = re.sub(r'SAMPLE TEST QUERIES.*?(?=(?:SECTION|$))', ' ', text, flags=re.DOTALL | re.IGNORECASE)
     # Remove description variant blocks
     text = re.sub(r'[A-Z][a-z]+\s+description\s+variants:.*?(?=(?:[A-Z][a-z]+\s+|$))', ' ', text, flags=re.DOTALL)
     text = re.sub(r'Refund\s+incentive\s+variants:.*?(?=$)', ' ', text, flags=re.DOTALL)
@@ -93,29 +97,33 @@ def _clean_answer(text: str) -> str:
     text = re.sub(r'"[^"]{0,120}"', ' ', text)
     # Remove bullet points
     text = re.sub(r'(?:^|\n)\s*[-•]\s+', ' ', text, flags=re.MULTILINE)
+    # Remove lines that are just formatting (e.g. "1.1 Program Format")
+    text = re.sub(r'(?:^|\n)\s*\d+\.\d+\s+[A-Z][^\n]*\n?', ' ', text, flags=re.MULTILINE)
     # Collapse whitespace
     text = re.sub(r'\s+', ' ', text)
     # Split into sentences
     sentences = re.split(r'(?<=[.!?])\s+', text.strip())
-    sentences = [s.strip() for s in sentences if s.strip() and len(s.strip()) > 15]
+    sentences = [s.strip() for s in sentences if s.strip() and len(s.strip()) > 20]
     # Filter: must end with proper sentence punctuation
     sentences = [s for s in sentences if s[-1] in '.!?']
+    # Filter out metadata-like sentences
+    sentences = [s for s in sentences if not _is_metadata_line(s)]
     # Remove duplicate-ish sentences
     seen = set()
     unique = []
     for s in sentences:
-        key = s[:35].lower()
+        key = s[:40].lower()
         if key not in seen:
             seen.add(key)
             unique.append(s)
-    # Limit to ~600 chars
+    # Limit to ~500 chars for a clean, concise answer
     result = ' '.join(unique)
-    if len(result) > 600:
-        cut = result[:600].rfind('.')
-        if cut > 150:
+    if len(result) > 500:
+        cut = result[:500].rfind('.')
+        if cut > 100:
             result = result[:cut + 1]
         else:
-            result = result[:600]
+            result = result[:500]
     return result.strip() if result.strip() else "No relevant answer found."
 
 
@@ -240,17 +248,27 @@ def generate_answer_openai(query: str, chunks: List[str], api_key: str) -> tuple
 
     start = time.time()
     context = _build_context(chunks)
-    client = OpenAI(api_key=api_key)
+    client = OpenAI(
+        api_key=api_key,
+        base_url="https://api.groq.com/openai/v1",
+    )
 
     response = client.chat.completions.create(
-        model="gpt-3.5-turbo",
+        model="llama-3.3-70b-versatile",
         messages=[
             {
                 "role": "system",
                 "content": (
-                    "You are a helpful assistant that answers questions about AI Season "
-                    "based ONLY on the provided context. If the answer is not in the "
-                    "context, say 'I don't have enough information to answer that.'"
+                    "You are a precise QA assistant for AI Season (aiseason.tech). "
+                    "Answer the user's question using ONLY the provided context.\n\n"
+                    "Rules:\n"
+                    "- Give a clean, direct, concise answer in 1-3 sentences.\n"
+                    "- Do NOT copy-paste raw document text, section headers, FAQ labels, "
+                    "or metadata. Paraphrase the answer naturally.\n"
+                    "- Do NOT include section numbers, appendix labels, or formatting artifacts.\n"
+                    "- If the context does not contain enough information to answer, "
+                    "say: \"I don't have enough information to answer that.\"\n"
+                    "- Do not start answers with \"Based on the context\" or similar prefacing."
                 ),
             },
             {
@@ -258,8 +276,8 @@ def generate_answer_openai(query: str, chunks: List[str], api_key: str) -> tuple
                 "content": f"Context:\n{context}\n\nQuestion: {query}",
             },
         ],
-        temperature=0.3,
-        max_tokens=500,
+        temperature=0.2,
+        max_tokens=300,
     )
 
     answer = response.choices[0].message.content.strip()
@@ -305,25 +323,14 @@ def generate_direct_answer(query: str, all_chunks_by_pipeline: dict) -> dict:
             "is_relevant": False,
         }
 
-    answer, gen_time = generate_answer_local(query, unique_chunks)
+    answer, gen_time = generate_answer(query, unique_chunks)
 
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.metrics.pairwise import cosine_similarity
 
     vectorizer = TfidfVectorizer(stop_words="english", max_features=2048)
-    sentences = re.split(r'(?<=[.!?])\s+', answer)
-    sentences = [s.strip() for s in sentences if len(s.strip()) > 10]
 
-    contributing = []
-    for sent in sentences:
-        sent_lower = sent.lower()
-        for idx, chunk in enumerate(unique_chunks):
-            if sent_lower[:30] in chunk.lower() and idx in source_map:
-                if source_map[idx] not in contributing:
-                    contributing.append(source_map[idx])
-
-    if not contributing:
-        contributing = list(set(source_map.values()))[:3]
+    contributing = list(set(source_map.values()))[:3]
 
     corpus = [query] + unique_chunks
     tfidf_matrix = vectorizer.fit_transform(corpus)
