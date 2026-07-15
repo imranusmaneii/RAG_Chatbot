@@ -333,6 +333,14 @@ class DenseRetriever:
             self._dimension = data.get("dimension", 0)
         return True
 
+    def build_index(self, chunks):
+        self.chunks = chunks
+        self.chunk_ids = list(range(len(chunks)))
+        embeddings = self._encode(chunks, fit=True)
+        self._dimension = embeddings.shape[1]
+        self.index = faiss.IndexFlatIP(self._dimension)
+        self.index.add(embeddings)
+
     def retrieve(self, query, k=3):
         if self.index is None:
             raise RuntimeError("Index not loaded.")
@@ -383,6 +391,12 @@ class BM25Retriever:
             self.tokenized_chunks = data["tokenized"]
             self.bm25 = BM25Okapi(self.tokenized_chunks)
         return True
+
+    def build_index(self, chunks):
+        self.chunks = chunks
+        self.chunk_ids = list(range(len(chunks)))
+        self.tokenized_chunks = [self._tokenize(c) for c in chunks]
+        self.bm25 = BM25Okapi(self.tokenized_chunks)
 
     def retrieve(self, query, k=3):
         if self.bm25 is None:
@@ -435,7 +449,8 @@ def init_app():
         }
     for name in ["Fixed Size", "Recursive", "Paragraph"]:
         for ret in retrievers_cache[name].values():
-            ret.load_index()
+            if not ret.load_index():
+                ret.build_index(all_chunks_cache[name])
 
 
 @app.on_event("startup")
