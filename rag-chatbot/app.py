@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import streamlit as st
 
 from chunking.fixed_chunk import FixedChunker
-from chunking.recursive_chunk import RecursiveChunker
+from chunking.recursive_chunk import RecursiveChunkerD
 from chunking.paragraph_chunk import ParagraphChunker
 from retrieval.dense import DenseRetriever
 from retrieval.bm25 import BM25Retriever

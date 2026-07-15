@@ -1,7 +1,43 @@
-aiseason-document (1).txt
-vectorstores/
+# Environment
+.env
+.env.local
+.env.production
+
+# Python
 __pycache__/
 *.pyc
-.env
-node_modules/
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+venv/
+.venv/
+
+# Data & Vector Stores
+vectorstores/
+*.pkl
+*.faiss
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Vercel
 .vercel/
+
+# Node
+node_modules/
+
+# Large files
+*.zip
+*.tar.gz
+*.bin
