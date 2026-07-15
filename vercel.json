@@ -13,6 +13,7 @@
     { "src": "/api/(.*)", "dest": "/api/index.py" },
     { "src": "/styles.css", "dest": "/static/styles.css" },
     { "src": "/script.js", "dest": "/static/script.js" },
+    { "src": "/logo.svg", "dest": "/static/logo.svg" },
     { "src": "/(.*)", "dest": "/api/index.py" }
   ]
 }

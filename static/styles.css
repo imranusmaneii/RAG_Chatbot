@@ -23,7 +23,7 @@ body { display: flex; min-height: 100vh; }
 
 /* ── Sidebar Toggle (hamburger) ──────────────────────────────────────── */
 .sidebar-toggle {
-    display: none;
+    display: flex;
     position: fixed;
     top: 16px; left: 16px;
     z-index: 200;
@@ -44,22 +44,22 @@ body { display: flex; min-height: 100vh; }
 }
 .sidebar-toggle:hover span { background: #A78BFA; }
 
-@media (max-width: 900px) {
-    .sidebar-toggle { display: flex; }
-}
-
 /* ── Sidebar ─────────────────────────────────────────────────────────── */
 .sidebar {
+    position: fixed;
+    left: 0; top: 0; bottom: 0;
     width: 260px;
     min-width: 260px;
     background: #080808;
     border-right: 1px solid #1A1A1A;
     padding: 1.2rem;
     overflow-y: auto;
-    position: relative;
-    z-index: 10;
+    z-index: 100;
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
     flex-shrink: 0;
 }
+.sidebar.open { transform: translateX(0); }
 .sidebar h2 { font-size: 1.1rem; font-weight: 700; color: #FFF; margin-bottom: 0.1rem; }
 .sidebar h3 { font-size: 0.82rem; font-weight: 600; color: #FFF; margin-bottom: 0.5rem; }
 .sidebar .sb-sub { font-size: 0.75rem; color: #3F3F46; margin-top: -0.3rem; margin-bottom: 0.5rem; }
@@ -108,18 +108,7 @@ body { display: flex; min-height: 100vh; }
     background: rgba(0,0,0,0.5);
     z-index: 50;
 }
-
-@media (max-width: 900px) {
-    .sidebar {
-        position: fixed;
-        left: 0; top: 0; bottom: 0;
-        z-index: 100;
-        transform: translateX(-100%);
-        transition: transform 0.3s ease;
-    }
-    .sidebar.open { transform: translateX(0); }
-    .sidebar-overlay.open { display: block; }
-}
+.sidebar-overlay.open { display: block; }
 
 /* ── Main Content ────────────────────────────────────────────────────── */
 .main {
@@ -130,6 +119,7 @@ body { display: flex; min-height: 100vh; }
     max-width: 1400px;
     margin: 0 auto;
     padding: 0 2rem;
+    padding-left: 4rem;
     width: 100%;
 }
 
@@ -177,6 +167,15 @@ body { display: flex; min-height: 100vh; }
     margin: 0;
     position: relative;
     z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+.hero-logo {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
 }
 .hero-title .acc {
     background: linear-gradient(135deg, #7C3AED, #A78BFA, #60A5FA);

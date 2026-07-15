@@ -526,6 +526,14 @@ async def styles():
         return Response(content=f.read(), media_type="text/css")
 
 
+@app.get("/logo.svg")
+async def logo():
+    path = os.path.join(static_dir, "logo.svg")
+    with open(path, "r", encoding="utf-8") as f:
+        from fastapi.responses import Response
+        return Response(content=f.read(), media_type="image/svg+xml")
+
+
 @app.get("/script.js")
 async def script():
     path = os.path.join(static_dir, "script.js")
