@@ -1,4 +1,4 @@
- RAG Pipeline Comparison Engine
+# RAG Pipeline Comparison Engine
 
 A Retrieval-Augmented Generation (RAG) system that benchmarks **3 chunking strategies** against **2 retrieval techniques**, producing **6 pipeline outputs** side-by-side for every query — so you can directly see which combination delivers the best answer.
 
